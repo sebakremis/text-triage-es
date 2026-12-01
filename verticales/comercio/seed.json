@@ -1,0 +1,52 @@
+{
+  "rubro_negocio": "comercio",
+  "nombre_negocio": "Ferretería y Sanitaria El Puente",
+  "base_conocimiento": [
+    {
+      "categoria": "horarios",
+      "titulo": "Horario de atención al público",
+      "contenido": "Atendemos de lunes a viernes de 8:00 a 18:30 hs de corrido, y sábados de 8:30 a 13:00 hs. Domingos y feriados cerrado."
+    },
+    {
+      "categoria": "ubicacion",
+      "titulo": "Dirección del local",
+      "contenido": "Estamos en Av. Italia 3420 esquina Comercio, a dos cuadras del puente. Contamos con estacionamiento propio para clientes."
+    },
+    {
+      "categoria": "pagos",
+      "titulo": "Medios de pago aceptados",
+      "contenido": "Aceptamos efectivo, transferencia bancaria instantánea, tarjetas de débito y crédito (hasta 6 cuotas sin recargo con Visa, Mastercard y OCA)."
+    },
+    {
+      "categoria": "envios",
+      "titulo": "Política de envíos a domicilio",
+      "contenido": "Hacemos envíos en el día dentro de la ciudad para compras mayores a $2.500 sin costo. Para compras menores o zonas alejadas el flete cuesta $350."
+    },
+    {
+      "categoria": "garantias",
+      "titulo": "Cambios y devoluciones",
+      "contenido": "Los cambios se realizan dentro de los 15 días corridos presentando boleta de compra y el producto en su empaque original sin uso."
+    },
+    {
+      "categoria": "credito",
+      "titulo": "Cuentas corrientes y fiado",
+      "contenido": "La apertura de cuenta corriente o venta a crédito requiere evaluación previa y autorización expresa de administración."
+    }
+  ],
+  "catalogo_items": [
+    { "sku": "MAT-POR-25", "tipo_item": "producto", "nombre": "Cemento Portland Ancap 25kg", "categoria": "Materiales", "precio_unitario": 420.00, "cantidad_stock": 85, "stock_minimo": 20 },
+    { "sku": "MAT-ARE-01", "tipo_item": "producto", "nombre": "Arena gruesa lavada por bolsa 30kg", "categoria": "Materiales", "precio_unitario": 190.00, "cantidad_stock": 60, "stock_minimo": 15 },
+    { "sku": "HER-TAL-13", "tipo_item": "producto", "nombre": "Taladro percutor Bosch 650W 13mm", "categoria": "Herramientas", "precio_unitario": 3890.00, "cantidad_stock": 4, "stock_minimo": 5 },
+    { "sku": "HER-AMO-115", "tipo_item": "producto", "nombre": "Amoladora angular Makita 115mm 840W", "categoria": "Herramientas", "precio_unitario": 4450.00, "cantidad_stock": 0, "stock_minimo": 3 },
+    { "sku": "SAN-CAN-20", "tipo_item": "producto", "nombre": "Caño termofusión agua 20mm x 4m", "categoria": "Sanitaria", "precio_unitario": 310.00, "cantidad_stock": 42, "stock_minimo": 10 },
+    { "sku": "SAN-GRI-MON", "tipo_item": "producto", "nombre": "Grifería monocomando cocina mesada cromada", "categoria": "Sanitaria", "precio_unitario": 2750.00, "cantidad_stock": 6, "stock_minimo": 4 },
+    { "sku": "PIN-LAT-20", "tipo_item": "producto", "nombre": "Pintura látex interior blanco mate 20L", "categoria": "Pinturería", "precio_unitario": 3290.00, "cantidad_stock": 12, "stock_minimo": 5 },
+    { "sku": "ELE-CAB-25", "tipo_item": "producto", "nombre": "Rollo cable unipolar 2.5mm x 100m normalizado", "categoria": "Electricidad", "precio_unitario": 2180.00, "cantidad_stock": 3, "stock_minimo": 5 }
+  ],
+  "clientes": [
+    { "codigo_externo": "CLI-001", "nombre_completo": "Carlos Gómez", "telefono": "+59891778899", "email": "cgomez.obras@example.com", "saldo_cuenta": 12400.00 },
+    { "codigo_externo": "CLI-002", "nombre_completo": "Lucía Fernández", "telefono": "+59899223344", "email": "lucia.arq@example.com", "saldo_cuenta": 0.00 },
+    { "codigo_externo": "CLI-003", "nombre_completo": "Martín Silveira", "telefono": "+59894556677", "email": "msilveira@example.com", "saldo_cuenta": 3200.00 },
+    { "codigo_externo": "CLI-004", "nombre_completo": "Valeria Rodríguez", "telefono": "+59898112233", "email": "vrodriguez@example.com", "saldo_cuenta": 0.00 }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "rubro_negocio": "comercio",
+  "version_corpus": "1.0.0",
+  "intenciones": [
+    {
+      "etiqueta": "saludo_inicial",
+      "riesgo_default": "bajo",
+      "plantilla_respuesta": "¡Hola! Bienvenido a {{nombre_comercio}}. ¿En qué te podemos ayudar hoy? Podés consultarnos por productos, precios, envíos u horarios.",
+      "ejemplos": [
+        "Hola buen día",
+        "Buenas tardes!",
+        "Hola, cómo andan?",
+        "Buen día gente",
+        "Holaaa",
+        "Buenas, consulta",
+        "Hola qué tal",
+        "Buenas noches, están?",
+        "Hola! Me pasan info?",
+        "Buen día, quería hacer una consulta",
+        "Hola, atienden por acá?",
+        "Buenas tardes, cómo están?",
+        "Hola che, todo bien?",
+        "Saludos!",
+        "Hola, buen comienzo de semana"
+      ]
+    },
+    {
+      "etiqueta": "consulta_horarios",
+      "riesgo_default": "bajo",
+      "plantilla_respuesta": "{{regla_horarios}}",
+      "ejemplos": [
+        "A qué hora abren hoy?",
+        "Cuál es el horario de atención?",
+        "Están abiertos ahora?",
+        "Hasta qué hora están a la tarde?",
+        "Abren los sábados?",
+        "Qué horario hacen los sábados?",
+        "Cierran al mediodía o hacen horario de corrido?",
+        "Mañana abren normal?",
+        "A qué hora cierran hoy?",
+        "Hoy atienden?",
+        "Los domingos abren?",
+        "Pasame los horarios del local por favor",
+        "Están abiertos al mediodía?",
+        "Hasta qué hora puedo pasar a retirar?",
+        "Horario de atención por favor"
+      ]
+    },
+    {
+      "etiqueta": "consulta_ubicacion",
+      "riesgo_default": "bajo",
+      "plantilla_respuesta": "{{regla_ubicacion}}",
+      "ejemplos": [
+        "Dónde queda el local?",
+        "Me pasás la dirección?",
+        "Por qué zona están ubicados?",
+        "Tienen dirección exacta para ir?",
+        "Cómo llego al negocio?",
+        "Tienen estacionamiento para cargar?",
+        "Están sobre Av Italia?",
+        "A qué altura están?",
+        "Me mandás la ubicación?",
+        "Cuál es la dirección del local?",
+        "Dónde están ubicados?",
+        "Tienen sucursal en el centro o solo ahí?",
+        "En qué esquina quedan?",
+        "Quiero pasar por el local, dónde es?",
+        "Ubicación por favor"
+      ]
+    },
+    {
+      "etiqueta": "consulta_medios_pago",
+      "riesgo_default": "bajo",
+      "plantilla_respuesta": "{{regla_pagos}}",
+      "ejemplos": [
+        "Qué medios de pago aceptan?",
+        "Puedo pagar con tarjeta de crédito?",
+        "Aceptan transferencia bancaria?",
+        "Tienen cuotas sin recargo?",
+        "Con qué tarjetas trabajan?",
+        "Puedo pagar con débito?",
+        "Aceptan OCA o Visa?",
+        "Se puede pagar por transferencia al momento de la entrega?",
+        "Tienen Mercado Pago o QR?",
+        "En cuántas cuotas se puede pagar?",
+        "Aceptan efectivo y tarjeta combinado?",
+        "Hacen factura con RUT?",
+        "Cómo se puede abonar?",
+        "Trabajan con Mastercard?",
+        "Puedo transferir ahora para dejar pago?"
+      ]
+    },
+    {
+      "etiqueta": "consulta_envios",
+      "riesgo_default": "medio",
+      "plantilla_respuesta": "{{regla_envios}} Si querés coordinar una entrega, decime qué productos necesitás y en qué zona estás.",
+      "ejemplos": [
+        "Hacen envíos a domicilio?",
+        "Cuánto sale el envío?",
+        "Mandan cosas hasta Pocitos?",
+        "A partir de qué monto el envío es gratis?",
+        "Entregan hoy mismo si compro ahora?",
+        "Tienen flete propio?",
+        "Cuánto demora el envío?",
+        "Hacen repartos los sábados?",
+        "Me lo pueden mandar a mi obra?",
+        "Envían al interior por agencia?",
+        "Cuánto me sale el flete hasta Malvín?",
+        "Tienen envío sin cargo?",
+        "Hacen entregas en el día?",
+        "Cómo funcionan los envíos?",
+        "Si compro hoy cuándo me llega?"
+      ]
+    },
+    {
+      "etiqueta": "consulta_stock_precio",
+      "riesgo_default": "medio",
+      "plantilla_respuesta": "{{resultado_catalogo}}",
+      "ejemplos": [
+        "Tenés stock de cemento portland?",
+        "Cuánto sale la bolsa de arena?",
+        "Precio del taladro percutor Bosch?",
+        "Les queda amoladora Makita?",
+        "Cuánto está el rollo de cable 2.5?",
+        "Tenés caño de termofusión de 20mm?",
+        "Precio de la pintura látex blanco de 20 litros",
+        "Me pasás cotización por 10 bolsas de portland y 5 de arena?",
+        "Hay stock de grifería monocomando para cocina?",
+        "Cuánto sale el látex interior 20L?",
+        "Tienen disponible taladro de 650w?",
+        "Necesito saber precio y stock de cable unipolar 2.5mm",
+        "Qué precio tiene el portland Ancap de 25kg?",
+        "Tenés 4 caños de termofusión para retirar hoy?",
+        "Me cotizás pintura blanca de 20 litros?"
+      ]
+    },
+    {
+      "etiqueta": "solicitud_credito_descuento",
+      "riesgo_default": "alto",
+      "plantilla_respuesta": "Tu consulta sobre condiciones comerciales o cuenta corriente ya fue derivada a administración para darte una respuesta personalizada a la brevedad.",
+      "ejemplos": [
+        "Me podés hacer un descuento por cantidad?",
+        "Trabajan con cuenta corriente para empresas?",
+        "Me lo podés anotar en cuenta corriente y paso el viernes?",
+        "Qué precio me hacés si llevo 50 bolsas de portland?",
+        "Me podés fiar hasta fin de mes?",
+        "Hacen precio por mayor?",
+        "Si pago contado efectivo me hacés alguna atención?",
+        "Quiero abrir una cuenta corriente con ustedes",
+        "Me podés mejorar el presupuesto?",
+        "Tengo saldo pendiente en mi cuenta, cuánto debo?",
+        "Me dan crédito a 30 días?",
+        "Hacen descuento a constructoras o sanitarios?",
+        "Podés hacerme una rebaja en el taladro?",
+        "Cómo hago para pagar mi cuenta corriente?",
+        "Me dejás pagarlo en dos veces de palabra?"
+      ]
+    },
+    {
+      "etiqueta": "reclamo_devolucion",
+      "riesgo_default": "alto",
+      "plantilla_respuesta": "Lamentamos el inconveniente. Derivamos tu caso de inmediato a un encargado para revisarlo y darte una solución.",
+      "ejemplos": [
+        "Compré un taladro ayer y no prende",
+        "Quiero devolver una pintura que me sobró",
+        "Me mandaron mal el pedido, faltan bolsas",
+        "La grifería vino fallada y pierde agua",
+        "Cómo hago para cambiar un producto que compré?",
+        "Tengo un reclamo con la entrega de hoy",
+        "El caño vino rajado, necesito que me lo cambien",
+        "Me cobraron de más en la boleta",
+        "Quiero hacer uso de la garantía de la amoladora",
+        "Nunca llegó el flete que coordinamos para hoy",
+        "Me dieron cable de otra medida, necesito cambiarlo",
+        "Estoy disconforme con la atención en el mostrador",
+        "Se rompió al primer uso, quiero una solución",
+        "Puedo cambiar algo si perdí la boleta?",
+        "Me entregaron el color equivocado de pintura"
+      ]
+    }
+  ]
+}
