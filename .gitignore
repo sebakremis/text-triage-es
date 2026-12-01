@@ -1,0 +1,15 @@
+# Entornos Python y cachés
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Variables de entorno locales
+.env
+
+# Enlaces simbólicos al datalake y archivos de datos locales
+data
+artifacts
+*.parquet
+*.db
