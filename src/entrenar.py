@@ -8,13 +8,185 @@ import sys
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-
+import pandas as pd
 import numpy as np
+import spacy
+from spacy.language import Language
+from spacy.tokens import Doc
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, f1_score
 from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import normalize
+
+
+def cargar_corpus(
+        rubro:str="comercio"
+)->pd.DataFrame:
+    base_dir = Path(__file__).resolve().parent.parent
+    ruta_corpus = base_dir / "verticales" / rubro / "corpus_entrenamiento.json"
+    with ruta_corpus.open("r", encoding="utf-8") as f:
+        corpus_raw = json.load(f)
+
+    corpus_df = (
+        pd.DataFrame(corpus_raw['intenciones'])
+        .explode('ejemplos', ignore_index=True)
+    )
+    return corpus_df
+
+
+def cargar_modelo_spacy(
+        modelo:str="es_core_news_sm"
+)->Language:
+    """Carga el modelo de spaCy desactivando componentes innecesarios para mayor velocidad."""
+    return spacy.load(modelo, disable=["ner", "parser"])
+
+
+def tokenizar(
+        serie:pd.Series,
+        nlp:Language | None = None,
+        batch_size:int=50
+)->list[Doc]:
+    if nlp is None:
+        nlp= cargar_modelo_spacy()
+
+    # Manejo de nulos
+    textos = serie.fillna("").astype(str)
+
+    return list(nlp.pipe(textos, batch_size=batch_size))
+
+
+def limpiar_tokens(
+        doc:Doc,
+        lematizar:bool=False,
+        quitar_stops:bool=True,
+        quitar_punct:bool=True,
+        quitar_nums:bool=False,
+        lowercase:bool=True,
+        min_len:int=1
+)->list[str]:
+    """
+    Extrae y filtra tokens desde un objeto Doc de spaCy según los criterios indicados.
+    """
+    resultado = []
+
+    for token in doc:
+        # Siempre se ignoran espacios en blanco
+        if token.is_space:
+            continue
+        if quitar_stops and token.is_stop:
+            continue
+        if quitar_punct and token.is_punct:
+            continue
+        if quitar_nums and token.like_num:
+            continue
+
+        # Seleccion de forma: lema vs texto original
+        texto = token.lemma_ if lematizar else token.text
+
+        # Normalizar
+        if lowercase:
+            texto = texto.lower()
+
+        if len(texto) >= min_len:
+            resultado.append(texto)
+
+    return resultado
+
+# Configuraciones segun variable:
+CONFIG_LIMPIEZA = {
+    "tokens_clean": {
+        "lematizar": False,
+        "quitar_stops": False,
+        "quitar_punct": True,
+    },
+    "tokens_sin_stops": {
+        "lematizar": False,
+        "quitar_stops": True,
+        "quitar_punct": True,
+    },
+    "tokens_lemma": {
+        "lematizar": True,
+        "quitar_stops": True,
+        "quitar_punct": True,
+    },
+    "tokens_lemma_con_stops": {
+        "lematizar": True,
+        "quitar_stops": False,
+        "quitar_punct": True,
+    },
+}
+
+# Feature Engineering
+def _extraer_metricas_doc(doc: Doc) -> dict:
+    """
+    Extrae señales estructurales, ortográficas y de puntuación de un Doc crudo.
+    """
+    # Filtramos espacios en blanco para no distorsionar conteos
+    tokens_reales = [t for t in doc if not t.is_space]
+    palabras = [t for t in tokens_reales if t.is_alpha]
+
+    n_tokens = len(tokens_reales)
+    n_palabras = len(palabras)
+
+    # Ortografia y puntuacion   
+    palabras_mayus = [t for t in palabras if t.is_upper and len(t.text) > 1] # Se exige len > 1 
+    #para que una "A" o "Y" mayúscula al inicio no cuenten como grito
+
+    n_interrogacion = sum(1 for t in tokens_reales if "?" in t.text)
+    n_exclamacion = sum(1 for t in tokens_reales if "!" in t.text)
+    n_numeros = sum(1 for t in tokens_reales if t.like_num)
+
+    # Categorias gramaticales
+    n_adjetivos = sum(1 for t in tokens_reales if t.pos_ == "ADJ")
+    n_verbos = sum(1 for t in tokens_reales if t.pos_ == "VERB")
+    n_sustantivos = sum(
+        1 for t in tokens_reales if t.pos_ in ("NOUN", "PROPN")
+    )
+    # Ratios normalizados por cantidad de palabras (evitan sesgo por mensajes largos)
+    ratio_stops = (
+        round(sum(1 for t in palabras if t.is_stop)/n_palabras,3)
+        if n_palabras > 0
+        else 0.0
+    )
+    ratio_adjetivos = (
+        round(n_adjetivos / n_palabras,3) if n_palabras >0 else 0.0
+    )
+    long_media_palabra = (
+        round(sum(len(t.text) for t in palabras) / n_palabras,2)
+        if n_palabras > 0
+        else 0.0
+    )
+
+    return {
+        "n_tokens": n_tokens,
+        "n_palabras": n_palabras,
+        "hay_mayusculas": len(palabras_mayus) > 0,
+        "n_mayusculas": len(palabras_mayus),
+        "es_pregunta": n_interrogacion > 0,
+        "n_interrogaciones": n_interrogacion,
+        "es_exclamacion": n_exclamacion > 0,
+        "n_exclamaciones": n_exclamacion,
+        "n_adjetivos": n_adjetivos,
+        "ratio_adjetivos": ratio_adjetivos,
+        "n_verbos": n_verbos,
+        "n_sustantivos": n_sustantivos,
+        "hay_numeros": n_numeros > 0,
+        "ratio_stops": ratio_stops,
+        "long_media_palabra": long_media_palabra,
+    }
+
+
+def obtener_features_tokens(
+    df: pd.DataFrame, col_tokens: str = "tokens"
+) -> pd.DataFrame:
+    """
+    Calcula features estructurales sobre una columna de objetos Doc y los une al DataFrame.
+    """
+    features_series = df[col_tokens].apply(_extraer_metricas_doc)
+    features_df = pd.DataFrame(features_series.tolist(), index=df.index)
+    return pd.concat([df, features_df], axis=1)
+
 
 
 def normalizar_texto(texto: str) -> str:
