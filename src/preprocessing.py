@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 from src.base_es import(
-    MAPEO_JERGA, STOPWORDS_ES
+    MAPEO_JERGA, STOPWORDS_ES, PREFIJO_SALUDO_PATTERN
 )
 
 # Patrones (identicos a regexp en Go)
@@ -15,6 +15,26 @@ _REGLAS_JERGA = [
 _TOKEN_PATTERN = re.compile(r"[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9]+|[^\w\s]")
 _PUNCT_PATTERN = re.compile(r"^[^\w\s]+$")
 _NUM_PATTERN = re.compile(r"^\d+([.,]\d+)?$")
+
+# Patron de saludo inicial
+
+_PREFIJO_SALUDO_RE = re.compile(PREFIJO_SALUDO_PATTERN, re.IGNORECASE)
+
+
+def detectar_saludo_inicial(texto: str) -> bool:
+  """Indica si el mensaje comienza con una fórmula de saludo."""
+  return bool(_PREFIJO_SALUDO_RE.match(texto))
+
+
+def quitar_saludo_si_hay_contenido(texto: str) -> str:
+  """Elimina el saludo inicial solo si después de él queda una consulta real (al menos 2 palabras)."""
+  sin_saludo = _PREFIJO_SALUDO_RE.sub("", texto).strip()
+  # Filtramos tokens alfanuméricos para no contar signos sueltos como palabras
+  palabras_restantes = [t for t in tokenizar_texto(sin_saludo) if t.isalpha()]
+  if len(palabras_restantes) >= 2:
+    return sin_saludo
+  return texto
+
 
 def cargar_corpus(
         rubro:str="comercio"
@@ -121,7 +141,8 @@ CONFIG_LIMPIEZA = {
 # Feature Engineering
 
 def _extraer_metricas_tokens(
-        tokens: list[str]
+        tokens: list[str],
+        empieza_con_saludo: bool = False
 ) -> dict:
     """
     Extrae señales estructurales, ortográficas y de puntuación de tokens crudos.
@@ -159,7 +180,8 @@ def _extraer_metricas_tokens(
         "es_pregunta": n_interrogacion > 0,
         "n_interrogacion": n_interrogacion,
         "es_exclamacion": n_exclamacion > 0,
-        "hay_numeros": n_numeros > 0, 
+        "hay_numeros": n_numeros > 0,
+        "empieza_con_saludo": empieza_con_saludo, 
         "ratio_stops": ratio_stops,
         "long_media_palabra": long_media_palabra,
     }
@@ -167,14 +189,27 @@ def _extraer_metricas_tokens(
 
 def obtener_features_tokens(
     df: pd.DataFrame, 
-    col_tokens: str = "tokens"
+    col_tokens: str = "tokens",
+    col_saludo: str | None = "empieza_con_saludo",
 ) -> pd.DataFrame:
     """
     Calcula features estructurales sobre una columna de objetos Doc y los une al DataFrame.
     """
-    features_series = df[col_tokens].apply(_extraer_metricas_tokens)
-    features_df = pd.DataFrame(features_series.tolist(), index=df.index)
-    return pd.concat([df, features_df], axis=1)
+    if col_saludo and col_saludo in df.columns:
+        features_series = [
+            _extraer_metricas_tokens(toks, empieza_con_saludo=bool(saludo))
+            for toks, saludo in zip(df[col_tokens], df[col_saludo])
+        ]
+    else:
+        features_series = [
+            _extraer_metricas_tokens(toks, empieza_con_saludo=detectar_saludo_inicial(" ".join(toks)))
+            for toks in df[col_tokens]
+        ]
+
+    features_df = pd.DataFrame(features_series, index=df.index)
+    # Evitamos duplicar la columna si ya existía temporalmente en df
+    df_limpio = df.drop(columns=[col_saludo], errors="ignore")
+    return pd.concat([df_limpio, features_df], axis=1)
 
 
 def main(
@@ -185,8 +220,16 @@ def main(
         rubro=rubro_negocio
     )
 
-    # Normalizar jerga
-    corpus_df["ejemplos_norm"] = corpus_df["ejemplos"].apply(normalizar_jerga)
+    # Normalizar jerga y detectar si empieza con saludo ANTES de recortarlo
+    textos_jerga = (
+        corpus_df["ejemplos"].fillna("").astype(str).apply(normalizar_jerga)
+    )
+    corpus_df["empieza_con_saludo"] = textos_jerga.apply(detectar_saludo_inicial)
+
+    # Quitar saludo inicial solo si queda una consulta de al menos 2 palabras
+    corpus_df["ejemplos_norm"] = textos_jerga.apply(
+        quitar_saludo_si_hay_contenido
+    )
 
     # Tokenizar
     corpus_df['tokens'] = tokenizar(corpus_df['ejemplos_norm'])
@@ -198,7 +241,11 @@ def main(
         )
 
     # Obtener features estructurales
-    corpus_df = obtener_features_tokens(corpus_df, col_tokens="tokens")
+    corpus_df = obtener_features_tokens(
+        corpus_df, 
+        col_tokens="tokens",
+        col_saludo="empieza_con_saludo"
+    )
 
     return corpus_df
 

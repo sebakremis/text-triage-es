@@ -1,3 +1,8 @@
+import re
+# Patrones
+PREFIJO_SALUDO_PATTERN = r"^\s*(?:hola+|buen(?:os|as)?\s+(?:d[ií]as?|tardes?|noches?)|buenas|qu[eé]\s+tal|che|saludos)[,!.\s]*"
+
+
 # Diccionario de jerga
 MAPEO_JERGA: dict[str, str] = {
     "q": "que",

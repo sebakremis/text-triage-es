@@ -16,7 +16,7 @@ from sklearn.pipeline import Pipeline
 
 from src.preprocessing import main as preprocesar
 from src.base_es import (
-    MAPEO_JERGA, STOPWORDS_ES
+    MAPEO_JERGA, STOPWORDS_ES, PREFIJO_SALUDO_PATTERN
 )
 
 COLS_NUMERICAS = [
@@ -27,6 +27,7 @@ COLS_NUMERICAS = [
     "es_pregunta",
     "n_interrogacion",
     "es_exclamacion",
+    "empieza_con_saludo",
     "hay_numeros",
     "ratio_stops",
     "long_media_palabra"
@@ -187,6 +188,7 @@ def exportar(
             "token_pattern": r"[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9]+|[^\w\s]",
             "mapeo_jerga": MAPEO_JERGA,
             "stopwords": sorted(list(STOPWORDS_ES)),
+            "prefijo_saludo_pattern": PREFIJO_SALUDO_PATTERN
         },
         "hiperparametros_inferencia": {
             "sublinear_tf": True,
