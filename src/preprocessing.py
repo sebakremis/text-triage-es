@@ -1,0 +1,211 @@
+import pandas as pd
+import json
+from pathlib import Path
+import re
+import sys
+from src.base_es import(
+    MAPEO_JERGA, STOPWORDS_ES
+)
+
+# Patrones (identicos a regexp en Go)
+_REGLAS_JERGA = [
+    (re.compile(rf"\b{re.escape(abrev)}\b", re.IGNORECASE), palabra)
+    for abrev, palabra in MAPEO_JERGA.items()
+]
+_TOKEN_PATTERN = re.compile(r"[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9]+|[^\w\s]")
+_PUNCT_PATTERN = re.compile(r"^[^\w\s]+$")
+_NUM_PATTERN = re.compile(r"^\d+([.,]\d+)?$")
+
+def cargar_corpus(
+        rubro:str="comercio"
+)->pd.DataFrame:
+    base_dir = Path(__file__).resolve().parent.parent
+    ruta_corpus = base_dir / "verticales" / rubro / "corpus_entrenamiento.json"
+    with ruta_corpus.open("r", encoding="utf-8") as f:
+        corpus_raw = json.load(f)
+
+    return pd.DataFrame(corpus_raw['intenciones']).explode(
+        'ejemplos', ignore_index=True
+    )
+
+
+def _preservar_capitalizacion(
+        match: re.Match, reemplazo:str
+)->str:
+    """
+    Adapta la capitalización del reemplazo según cómo estaba escrita la abreviatura.
+    """
+    original = match.group(0)
+    if original.isupper() and len(original) > 1:
+        return reemplazo.upper()
+    if original[0].isupper():
+        return reemplazo.capitalize()
+    return reemplazo
+
+
+def normalizar_jerga(
+        texto:str
+)->str:
+    """
+    Expande abreviaturas comunes de WhatsApp antes de pasar el texto a spaCy,
+    conservando signos y mayusculas originales.
+    """
+    resultado = texto
+
+    for patron, reemplazo in _REGLAS_JERGA:
+        resultado = patron.sub(
+            lambda m, r=reemplazo: _preservar_capitalizacion(m,r),
+            resultado,
+        )
+
+    return resultado
+
+
+def tokenizar_texto(
+        texto:str
+)->list[str]:
+    """Divide un texto en palabras/números y signos de puntuación individuales."""
+    return _TOKEN_PATTERN.findall(texto)
+
+
+def tokenizar(
+        serie:pd.Series
+)->list[list[str]]:
+    """
+    Tokeniza una Serie de textos ya normalizados
+    """
+    return [tokenizar_texto(t) for t in serie.fillna("").astype(str)]
+
+
+def limpiar_tokens(
+        tokens:list[str],
+        quitar_stops:bool=True,
+        quitar_punct:bool=True,
+        quitar_nums:bool=False,
+        lowercase:bool=True,
+        min_len:int=1
+)->list[str]:
+    """
+    Filtra y normaliza una lista de tokens crudos (strings).
+    """
+    resultado = []
+
+    for tok in tokens:
+        if quitar_punct and _PUNCT_PATTERN.match(tok):
+            continue
+        if quitar_nums and _NUM_PATTERN.match(tok):
+            continue
+
+        tok_norm = tok.lower() if lowercase else tok
+
+        if quitar_stops and tok_norm.lower() in STOPWORDS_ES:
+            continue
+
+        if len(tok_norm) >= min_len:
+            resultado.append(tok_norm)
+
+    return resultado
+
+# Configuraciones segun variable:
+CONFIG_LIMPIEZA = {
+    "tokens_clean": {
+        "quitar_stops": False,
+        "quitar_punct": True,
+    },
+    "tokens_sin_stops": {
+        "quitar_stops": True,
+        "quitar_punct": True,
+    }
+}
+
+# Feature Engineering
+
+def _extraer_metricas_tokens(
+        tokens: list[str]
+) -> dict:
+    """
+    Extrae señales estructurales, ortográficas y de puntuación de tokens crudos.
+    """
+    palabras = [t for t in tokens if t.isalpha()]
+
+    n_tokens = len(tokens)
+    n_palabras = len(palabras)
+
+    # Palabras completamente en mayúsculas de más de 1 letra ("Gritos") 
+    palabras_mayus = [t for t in palabras if t.isupper() and len(t) > 1]
+
+    n_interrogacion = sum(1 for t in tokens if "?" in t)
+    n_exclamacion = sum(1 for t in tokens if "!" in t)
+    n_numeros = sum(1 for t in tokens if _NUM_PATTERN.match(t))
+
+    # Ratios normalizados por cantidad de palabras (evitan sesgo por mensajes largos)
+    ratio_stops = (
+        round(sum(1 for t in palabras if t.lower() in STOPWORDS_ES) / n_palabras, 3)
+        if n_palabras > 0
+        else 0.0
+    )
+    
+    long_media_palabra = (
+        round(sum(len(t) for t in palabras) / n_palabras,2)
+        if n_palabras > 0
+        else 0.0
+    )
+
+    return {
+        "n_tokens": n_tokens,
+        "n_palabras": n_palabras,
+        "hay_mayusculas": len(palabras_mayus) > 0,
+        "n_mayusculas": len(palabras_mayus),
+        "es_pregunta": n_interrogacion > 0,
+        "n_interrogacion": n_interrogacion,
+        "es_exclamacion": n_exclamacion > 0,
+        "hay_numeros": n_numeros > 0, 
+        "ratio_stops": ratio_stops,
+        "long_media_palabra": long_media_palabra,
+    }
+
+
+def obtener_features_tokens(
+    df: pd.DataFrame, 
+    col_tokens: str = "tokens"
+) -> pd.DataFrame:
+    """
+    Calcula features estructurales sobre una columna de objetos Doc y los une al DataFrame.
+    """
+    features_series = df[col_tokens].apply(_extraer_metricas_tokens)
+    features_df = pd.DataFrame(features_series.tolist(), index=df.index)
+    return pd.concat([df, features_df], axis=1)
+
+
+def main(
+        rubro_negocio:str="comercio"
+)->pd.DataFrame:
+    # Cargar corpus
+    corpus_df = cargar_corpus(
+        rubro=rubro_negocio
+    )
+
+    # Normalizar jerga
+    corpus_df["ejemplos_norm"] = corpus_df["ejemplos"].apply(normalizar_jerga)
+
+    # Tokenizar
+    corpus_df['tokens'] = tokenizar(corpus_df['ejemplos_norm'])
+
+    # Limpieza: genera columnas tokens_clean y tokens_sin_stops
+    for nombre_col, params in CONFIG_LIMPIEZA.items():
+        corpus_df[nombre_col] = corpus_df['tokens'].apply(
+            lambda toks: limpiar_tokens(toks, **params)
+        )
+
+    # Obtener features estructurales
+    corpus_df = obtener_features_tokens(corpus_df, col_tokens="tokens")
+
+    return corpus_df
+
+
+def entry_point():
+    rubro = sys.argv[1] if len(sys.argv) > 1 else "comercio"
+    main(rubro)
+
+if __name__ == "__main__":
+    entry_point()
