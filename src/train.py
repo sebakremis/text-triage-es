@@ -13,8 +13,12 @@ from sklearn.metrics import classification_report, f1_score
 from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
+from datetime import datetime, timezone
 
-from src.preprocessing import main as preprocesar
+import joblib
+import sklearn
+
+from src.preprocessing import main as preprocesar, identity
 from src.base_es import (
     MAPEO_JERGA, STOPWORDS_ES, PREFIJO_SALUDO_PATTERN
 )
@@ -34,10 +38,6 @@ COLS_NUMERICAS = [
 ]
 
 
-def _identity(x):
-    return x
-
-
 def construir_pipeline_modelo(
         seed: int = 42
 ) -> Pipeline:
@@ -47,8 +47,8 @@ def construir_pipeline_modelo(
             (
                 "tfidf_word",
                 TfidfVectorizer(
-                    tokenizer=_identity,
-                    preprocessor=_identity,
+                    tokenizer=identity,
+                    preprocessor=identity,
                     token_pattern=None,
                     ngram_range=(1, 2),
                     sublinear_tf=True,
@@ -141,58 +141,44 @@ def entrenar(
     return modelo_final, f1_medio, len(df_base)
 
 
+
 def exportar(
-        modelo_final:Pipeline,
-        rubro_negocio:str,
-        f1_medio:float,
-        n_muestras:float
-)->Path:
-    # 4. Extracción de transformadores ajustados para serialización en Go
-    ct: ColumnTransformer = modelo_final.named_steps["features"]
-    vec_word: TfidfVectorizer = ct.named_transformers_["tfidf_word"]
-    vec_char: TfidfVectorizer = ct.named_transformers_["tfidf_char"]
-    scaler: StandardScaler = ct.named_transformers_["num_features"]
-    clf: LogisticRegression = modelo_final.named_steps["clf"]
+    modelo_final: Pipeline,
+    rubro_negocio: str,
+    f1_medio: float,
+    n_muestras: int,
+) -> tuple[Path, Path]:
+    """Serializa el Pipeline entrenado con joblib y guarda un JSON liviano
 
-    vocab_word = {tok: int(idx) for tok, idx in vec_word.vocabulary_.items()}
-    idf_word = [round(float(v), 6) for v in vec_word.idf_]
+    de metadatos y reglas de inferencia para producción en Python.
+    """
+    load_dotenv()
+    datalake_dir = Path(os.getenv("DATALAKE_DIR", "./datalake"))
+    artifacts_dir = datalake_dir / "artifacts"
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
 
-    vocab_char = {tok: int(idx) for tok, idx in vec_char.vocabulary_.items()}
-    idf_char = [round(float(v), 6) for v in vec_char.idf_]
+    ruta_modelo = artifacts_dir / f"modelo_{rubro_negocio}.joblib"
+    ruta_meta = artifacts_dir / f"modelo_{rubro_negocio}_meta.json"
 
-    # Parámetros del StandardScaler: z = (x - mean) / scale
-    scaler_mean = [round(float(m), 6) for m in scaler.mean_]
-    scaler_scale = [round(float(s), 6) for s in scaler.scale_]
+    # Serializar el Pipeline completo (TF-IDF + StandardScaler + LogisticRegression)
+    joblib.dump(modelo_final, ruta_modelo, compress=3)
 
-    # Matriz de pesos: shape (num_clases, len(vocab_word) + len(vocab_char) + len(COLS_NUMERICAS))
-    coef_list = [[round(float(w), 6) for w in fila] for fila in clf.coef_]
-    intercept_list = [round(float(b), 6) for b in clf.intercept_]
-
-    # Validación de integridad dimensional antes de guardar
-    dim_esperada = len(vocab_word) + len(vocab_char) + len(COLS_NUMERICAS)
-    assert clf.coef_.shape[1] == dim_esperada, (
-        f"Discrepancia de dimensiones: coef={clf.coef_.shape[1]} vs"
-        f" esperada={dim_esperada}"
-    )
-
-    # 5. Construcción del artefacto JSON determinístico para logos-core
-    artefacto = {
-        "schema_version": "1.1",
+    # Guardar metadatos de auditoría y reglas operativas en JSON
+    clf = modelo_final.named_steps["clf"]
+    metadata = {
+        "schema_version": "2.0",
         "rubro_negocio": rubro_negocio,
         "entrenado_en": datetime.now(timezone.utc).isoformat(),
+        "entorno": {
+            "scikit_learn_version": sklearn.__version__,
+            "artefacto_modelo": ruta_modelo.name,
+        },
         "metricas_cv": {
-            "f1_macro": round(f1_medio, 4),
-            "muestras_totales": n_muestras,
+            "f1_macro": round(float(f1_medio), 4),
+            "muestras_totales": int(n_muestras),
         },
-        "preprocesamiento": {
-            "token_pattern": r"[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ0-9]+|[^\w\s]",
-            "mapeo_jerga": MAPEO_JERGA,
-            "stopwords": sorted(list(STOPWORDS_ES)),
-            "prefijo_saludo_pattern": PREFIJO_SALUDO_PATTERN
-        },
-        "hiperparametros_inferencia": {
-            "sublinear_tf": True,
-            "l2_normalize": True,
+        "clases": list(clf.classes_),
+        "reglas_inferencia": {
             "umbral_confianza_auto": 0.72,
             "umbral_margen_minimo": 0.15,
             "palabras_escalamiento_obligatorio": [
@@ -209,49 +195,32 @@ def exportar(
                 "credito",
             ],
         },
-        "clases": list(clf.classes_),
-        "vectorizador": {
-            "word": {
-                "ngram_range": [1, 2],
-                "vocabulario": vocab_word,
-                "idf": idf_word,
-            },
-            "char_wb": {
-                "ngram_range": [3, 5],
-                "vocabulario": vocab_char,
-                "idf": idf_char,
-            },
-        },
-        "escalador_numerico": {
-            "columnas": COLS_NUMERICAS,
-            "mean": scaler_mean,
-            "scale": scaler_scale,
-        },
-        "clasificador_lineal": {
-            "tipo": "multinomial_logistic_regression",
-            "dimension_entrada": dim_esperada,
-            "coeficientes": coef_list,
-            "interceptos": intercept_list,
-        },
     }
 
-    load_dotenv()
-    datalake_dir = Path(os.getenv("DATALAKE_ML_DIR"))
-    ruta_salida = datalake_dir / "artifacts" / f"modelo_{rubro_negocio}.json"
-    ruta_salida.parent.mkdir(parents=True, exist_ok=True)
-    with ruta_salida.open("w", encoding="utf-8") as f:
-        json.dump(artefacto, f, ensure_ascii=False, separators=(",", ":"))
+    with ruta_meta.open("w", encoding="utf-8") as f:
+        json.dump(metadata, f, ensure_ascii=False, indent=2)
 
-    tam_kb = ruta_salida.stat().st_size / 1024
-    print(f"[OK] Modelo exportado a: {ruta_salida} ({tam_kb:.1f} KB)")
-    return ruta_salida
+    tam_kb = ruta_modelo.stat().st_size / 1024
+    print(f"[OK] Pipeline serializado en: {ruta_modelo} ({tam_kb:.1f} KB)")
+    print(f"[OK] Metadatos guardados en: {ruta_meta}")
+
+    return ruta_modelo, ruta_meta
+
+
+def main(
+        rubro_negocio:str
+):
+    modelo, f1_medio, n_muestras = entrenar(rubro_negocio=rubro_negocio)
+    exportar(
+            modelo,
+            rubro_negocio=rubro,
+            f1_medio=f1_medio,
+            n_muestras=n_muestras
+            )
+    
 
 if __name__ == "__main__":
     rubro = sys.argv[1] if len(sys.argv) > 1 else "comercio"
-    modelo, f1_medio, n_muestras = entrenar(rubro)
-    exportar(
-        modelo,
-        rubro_negocio=rubro,
-        f1_medio=f1_medio,
-        n_muestras=n_muestras
-        )
+    main(rubro_negocio=rubro)
+    
+    

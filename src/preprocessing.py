@@ -7,6 +7,12 @@ from src.base_es import(
     MAPEO_JERGA, STOPWORDS_ES, PREFIJO_SALUDO_PATTERN
 )
 
+def identity(x):
+  """
+  Función identidad top-level para TfidfVectorizer pre-tokenizado (serializable con joblib).
+  """
+  return x
+
 # Patrones (identicos a regexp en Go)
 _REGLAS_JERGA = [
     (re.compile(rf"\b{re.escape(abrev)}\b", re.IGNORECASE), palabra)
@@ -40,7 +46,7 @@ def cargar_corpus(
         rubro:str="comercio"
 )->pd.DataFrame:
     base_dir = Path(__file__).resolve().parent.parent
-    ruta_corpus = base_dir / "verticales" / rubro / "corpus_entrenamiento.json"
+    ruta_corpus = base_dir / "verticales" / rubro / "corpus_train.json"
     with ruta_corpus.open("r", encoding="utf-8") as f:
         corpus_raw = json.load(f)
 
@@ -213,12 +219,13 @@ def obtener_features_tokens(
 
 
 def main(
-        rubro_negocio:str="comercio"
+        rubro_negocio:str="comercio",
+        corpus_df:pd.DataFrame | None=None
 )->pd.DataFrame:
-    # Cargar corpus
-    corpus_df = cargar_corpus(
-        rubro=rubro_negocio
-    )
+    if corpus_df is None:
+        corpus_df = cargar_corpus(
+            rubro=rubro_negocio
+        )
 
     # Normalizar jerga y detectar si empieza con saludo ANTES de recortarlo
     textos_jerga = (

@@ -44,9 +44,9 @@
     { "sku": "ELE-CAB-25", "tipo_item": "producto", "nombre": "Rollo cable unipolar 2.5mm x 100m normalizado", "categoria": "Electricidad", "precio_unitario": 2180.00, "cantidad_stock": 3, "stock_minimo": 5 }
   ],
   "clientes": [
-    { "codigo_externo": "CLI-001", "nombre_completo": "Carlos Gómez", "telefono": "+59891778899", "email": "cgomez.obras@example.com", "saldo_cuenta": 12400.00 },
-    { "codigo_externo": "CLI-002", "nombre_completo": "Lucía Fernández", "telefono": "+59899223344", "email": "lucia.arq@example.com", "saldo_cuenta": 0.00 },
-    { "codigo_externo": "CLI-003", "nombre_completo": "Martín Silveira", "telefono": "+59894556677", "email": "msilveira@example.com", "saldo_cuenta": 3200.00 },
-    { "codigo_externo": "CLI-004", "nombre_completo": "Valeria Rodríguez", "telefono": "+59898112233", "email": "vrodriguez@example.com", "saldo_cuenta": 0.00 }
+    { "codigo_externo": "CLI-001", "nombre_completo": "Carlos Gómez", "telefono": "+59855512345", "email": "cgomez.obras@example.com", "saldo_cuenta": 12400.00 },
+    { "codigo_externo": "CLI-002", "nombre_completo": "Lucía Fernández", "telefono": "+59855511223", "email": "lucia.arq@example.com", "saldo_cuenta": 0.00 },
+    { "codigo_externo": "CLI-003", "nombre_completo": "Martín Silveira", "telefono": "+59855511122", "email": "msilveira@example.com", "saldo_cuenta": 3200.00 },
+    { "codigo_externo": "CLI-004", "nombre_completo": "Valeria Rodríguez", "telefono": "+59855511112", "email": "vrodriguez@example.com", "saldo_cuenta": 0.00 }
   ]
 }
